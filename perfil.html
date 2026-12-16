@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meu Perfil - Terra Fibra</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <img src="img/logo.png" alt="Terra Fibra" class="logo" />
+    <nav>
+      <a href="home.html">Calculadora</a>
+      <button type="button" id="btn-sair">Sair</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Configurações da Conta</h1>
+    <div id="alerta-perfil" class="alerta" hidden></div>
+
+    <section class="card">
+      <h2>Dados do Vendedor</h2>
+      <form id="form-dados-pessoais">
+        <label for="perfil-nome">Nome completo</label>
+        <input type="text" id="perfil-nome" required />
+
+        <label for="perfil-telefone">WhatsApp / Telefone</label>
+        <input type="tel" id="perfil-telefone" placeholder="(19) 99999-9999" />
+
+        <label for="perfil-meta">Meta mensal de comissão (R$)</label>
+        <input type="number" id="perfil-meta" step="0.01" min="0" placeholder="0,00" />
+
+        <button type="submit" class="btn-primary">Salvar alterações</button>
+      </form>
+    </section>
+
+    <section class="card" id="secao-email">
+      <h2>Alterar E-mail de Acesso</h2>
+      <p id="email-atual-texto"></p>
+      <form id="form-alterar-email">
+        <label for="novo-email">Novo e-mail</label>
+        <input type="email" id="novo-email" required />
+
+        <label for="senha-confirmar-email">Senha atual (se usar senha)</label>
+        <input type="password" id="senha-confirmar-email" />
+
+        <button type="submit" class="btn-secondary">Enviar link de confirmação</button>
+      </form>
+    </section>
+
+    <section class="card" id="secao-senha">
+      <h2>Alterar Senha</h2>
+      <form id="form-alterar-senha">
+        <label for="senha-atual">Senha atual</label>
+        <input type="password" id="senha-atual" required />
+
+        <label for="nova-senha">Nova senha (mínimo 6 caracteres)</label>
+        <input type="password" id="nova-senha" minlength="6" required />
+
+        <label for="confirmar-nova-senha">Confirmar nova senha</label>
+        <input type="password" id="confirmar-nova-senha" minlength="6" required />
+
+        <button type="submit" class="btn-secondary">Atualizar senha</button>
+      </form>
+    </section>
+
+    <section class="card card-danger">
+      <h2>Encerrar Conta</h2>
+      <p>Esta ação remove seu acesso e apaga seus dados salvos permanentemente.</p>
+      <form id="form-excluir-conta">
+        <label for="senha-excluir">Senha atual (se usar senha)</label>
+        <input type="password" id="senha-excluir" />
+        <button type="submit" class="btn-danger">Excluir minha conta</button>
+      </form>
+    </section>
+  </main>
+
+  <script type="module" src="js/perfil.js"></script>
+</body>
+</html>
