@@ -1,81 +1,63 @@
-import { db } from './firebase-init.js';
+/**
+ * Acesso ao documento do usuário.
+ *
+ * O ID do documento é LEGÍVEL: "nome-do-usuario_217VTN" (nome sem acentos + 6 primeiros
+ * caracteres do UID do Firebase Auth). O vínculo real com a conta é o campo `uid`
+ * dentro do documento (as regras do Firestore conferem esse campo).
+ *
+ * Documentos antigos (ID = UID puro, sem campo `uid`) são migrados automaticamente
+ * para o novo formato no primeiro acesso do dono.
+ */
 import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  setDoc,
-  deleteDoc,
-  query,
-  where,
-  limit,
-  serverTimestamp
-} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  collection, doc, getDoc, getDocs, setDoc, deleteDoc, query, where, limit
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { db } from "./firebase-init.js";
 
 export function gerarDocIdUsuario(nome, uid) {
-  const slug = (nome || 'vendedor')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  const slug = (nome || "usuario")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-
-  const sufixo = uid.slice(0, 6);
-  return `${slug || 'vendedor'}_${sufixo}`;
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50)
+    .replace(/-+$/g, "");
+  return `${slug || "usuario"}_${uid.slice(0, 6)}`;
 }
 
-export async function obterOuMigrarUsuarioRef(user) {
+/** Devolve a referência (DocumentReference) do documento do usuário logado, migrando se preciso. */
+export async function obterRefUsuario(user) {
   const cacheKey = `docId_${user.uid}`;
-  const cachedId = sessionStorage.getItem(cacheKey);
-  if (cachedId) {
-    return doc(db, 'users', cachedId);
-  }
+  try {
+    const emCache = sessionStorage.getItem(cacheKey);
+    if (emCache) return doc(db, "users", emCache);
+  } catch { /* sessionStorage indisponível: segue sem cache */ }
 
-  // 1. Procura documento já no novo formato (com campo uid interno)
-  const q = query(collection(db, 'users'), where('uid', '==', user.uid), limit(1));
-  const snap = await getDocs(q);
+  // 1. Formato novo: documento com campo uid == uid da conta
+  const achados = await getDocs(query(collection(db, "users"), where("uid", "==", user.uid), limit(1)));
+  if (!achados.empty) return guardar(cacheKey, achados.docs[0].ref);
 
-  if (!snap.empty) {
-    const refExistente = snap.docs[0].ref;
-    sessionStorage.setItem(cacheKey, refExistente.id);
-    return refExistente;
-  }
-
-  // 2. Verifica se existe documento antigo cujo ID era o próprio UID puro
-  const refAntiga = doc(db, 'users', user.uid);
-  const snapAntigo = await getDoc(refAntiga);
-
-  const nomeBase = (snapAntigo.exists() && snapAntigo.data().displayName)
-    ? snapAntigo.data().displayName
-    : (user.displayName || user.email.split('@')[0]);
-
-  const novoDocId = gerarDocIdUsuario(nomeBase, user.uid);
-  const novaRef = doc(db, 'users', novoDocId);
-
-  if (snapAntigo.exists()) {
-    const dadosAntigos = snapAntigo.data();
-    await setDoc(novaRef, {
-      ...dadosAntigos,
-      uid: user.uid,
-      displayName: nomeBase,
-      email: dadosAntigos.email || user.email,
-      role: dadosAntigos.role || 'vendedor',
-      migratedAt: serverTimestamp()
-    });
+  // 2. Formato antigo: ID == UID puro. Copia para o ID legível e apaga o antigo.
+  const refAntiga = doc(db, "users", user.uid);
+  const antigo = await getDoc(refAntiga);
+  if (antigo.exists()) {
+    const dados = antigo.data();
+    const nome = dados.displayName || user.displayName || "usuario";
+    const novaRef = doc(db, "users", gerarDocIdUsuario(nome, user.uid));
+    await setDoc(novaRef, { ...dados, uid: user.uid });
     await deleteDoc(refAntiga);
-  } else {
-    await setDoc(novaRef, {
-      uid: user.uid,
-      displayName: nomeBase,
-      email: user.email,
-      telefone: '',
-      metaMensal: 0,
-      role: 'vendedor',
-      createdAt: serverTimestamp()
-    });
+    return guardar(cacheKey, novaRef);
   }
 
-  sessionStorage.setItem(cacheKey, novoDocId);
-  return novaRef;
+  throw Object.assign(new Error("Perfil do usuário não encontrado."), { code: "not-found" });
+}
+
+function guardar(chave, ref) {
+  try { sessionStorage.setItem(chave, ref.id); } catch { /* ignora */ }
+  return ref;
+}
+
+export function limparCacheUsuario() {
+  try { sessionStorage.clear(); } catch { /* ignora */ }
 }

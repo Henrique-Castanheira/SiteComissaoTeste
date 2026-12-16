@@ -1,6 +1,7 @@
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { auth, db } from "./firebase-init.js";
+import { getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { auth } from "./firebase-init.js";
+import { obterRefUsuario } from "./user-service.js";
 import { CATEGORIAS, calcular, analisarFaixa, projetarFimDoMes, formatarBRL, ARQUIVO_FONTE, VERSAO_REGRAS } from "./comissoes.js";
 import {
   mensagemFaixaAtual,
@@ -421,7 +422,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     try {
-      const userDocRef = doc(db, "users", user.uid);
+      const userDocRef = await obterRefUsuario(user);
       const docSnap = await getDoc(userDocRef);
 
       let nome = user.displayName || "Usuário";

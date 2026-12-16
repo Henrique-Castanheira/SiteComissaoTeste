@@ -1,172 +1,136 @@
-import { auth, db } from './firebase-init.js';
 import {
-  onAuthStateChanged,
-  updateProfile,
-  verifyBeforeUpdateEmail,
-  updatePassword,
-  EmailAuthProvider,
-  GoogleAuthProvider,
-  reauthenticateWithCredential,
-  reauthenticateWithPopup,
-  deleteUser,
-  signOut
-} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import {
-  doc,
-  getDoc,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  serverTimestamp
-} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { gerarDocIdUsuario, obterOuMigrarUsuarioRef } from './user-service.js';
+  onAuthStateChanged, updateProfile, verifyBeforeUpdateEmail, updatePassword,
+  EmailAuthProvider, reauthenticateWithCredential, deleteUser, signOut
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { auth } from "./firebase-init.js";
+import { obterRefUsuario, limparCacheUsuario } from "./user-service.js";
 
-const alerta = document.getElementById('alerta-perfil');
+const alerta = document.getElementById("alerta-perfil");
 
-function mostrarMensagem(texto, tipo = 'sucesso') {
+function mostrarMensagem(texto, tipo = "sucesso") {
   alerta.textContent = texto;
-  alerta.className = `alerta alerta-${tipo}`;
+  alerta.className = `alerta ${tipo}`; // "sucesso" | "erro"
   alerta.hidden = false;
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-async function reautenticarUsuario(user, senhaAtual) {
-  const usaGoogle = user.providerData.some((p) => p.providerId === 'google.com');
-  if (usaGoogle && !senhaAtual) {
-    const provider = new GoogleAuthProvider();
-    await reauthenticateWithPopup(user, provider);
-  } else {
-    if (!senhaAtual) throw new Error('Informe sua senha atual para confirmar.');
-    const credencial = EmailAuthProvider.credential(user.email, senhaAtual);
-    await reauthenticateWithCredential(user, credencial);
+function traduzirErro(err) {
+  switch (err && err.code) {
+    case "auth/wrong-password":
+    case "auth/invalid-credential": return "Senha atual incorreta.";
+    case "auth/too-many-requests": return "Muitas tentativas. Aguarde alguns minutos.";
+    case "auth/requires-recent-login": return "Por segurança, saia e entre novamente antes de repetir esta ação.";
+    case "auth/email-already-in-use": return "Este e-mail já está em uso por outra conta.";
+    case "auth/invalid-email": return "E-mail inválido.";
+    case "auth/weak-password": return "Senha muito fraca.";
+    case "auth/network-request-failed": return "Falha de conexão. Verifique sua internet.";
+    case "permission-denied": return "Sem permissão no Firestore. Confira se as regras (firestore.rules) foram publicadas.";
+    default: return (err && err.message) || "Erro inesperado.";
   }
 }
+
+/** Reautenticação obrigatória antes de ações sensíveis (e-mail, senha, exclusão). */
+async function reautenticar(user, senhaAtual) {
+  if (!senhaAtual) throw new Error("Informe sua senha atual para confirmar.");
+  const credencial = EmailAuthProvider.credential(user.email, senhaAtual);
+  await reauthenticateWithCredential(user, credencial);
+}
+
+let iniciado = false;
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
-    window.location.href = 'index.html';
+    window.location.href = "index.html";
     return;
   }
+  if (iniciado) return; // registra os formulários uma única vez
+  iniciado = true;
 
-  let userRef = await obterOuMigrarUsuarioRef(user);
-  const snap = await getDoc(userRef);
-  const dados = snap.exists() ? snap.data() : {};
-
-  document.getElementById('email-atual-texto').textContent = `E-mail atual: ${user.email}`;
-  document.getElementById('perfil-nome').value = dados.displayName || user.displayName || '';
-  document.getElementById('perfil-telefone').value = dados.telefone || '';
-  document.getElementById('perfil-meta').value = dados.metaMensal || '';
-
-  // Se entrou apenas com Google (sem senha cadastrada), oculta troca de senha
-  const temSenha = user.providerData.some((p) => p.providerId === 'password');
-  if (!temSenha) {
-    document.getElementById('secao-senha').hidden = true;
+  let ref;
+  try {
+    ref = await obterRefUsuario(user);
+    const dados = (await getDoc(ref)).data() || {};
+    document.getElementById("id-documento").textContent = `Identificador da conta: ${ref.id}`;
+    document.getElementById("perfil-nome").value = dados.displayName || user.displayName || "";
+    document.getElementById("perfil-telefone").value = dados.phoneNumber || "";
+    document.getElementById("perfil-meta").value = dados.metaMensal || "";
+  } catch (err) {
+    mostrarMensagem(`Não foi possível carregar o perfil: ${traduzirErro(err)}`, "erro");
   }
+  document.getElementById("email-atual-texto").textContent = `E-mail de acesso atual: ${user.email}`;
+  document.body.classList.add("autenticado");
 
-  // 1. Salvar Nome, Telefone e Meta (atualizando o ID legível se o nome mudar)
-  document.getElementById('form-dados-pessoais').addEventListener('submit', async (e) => {
+  // 1. Nome (Auth + Firestore), telefone de contato e meta mensal
+  document.getElementById("form-dados-pessoais").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
-      const novoNome = document.getElementById('perfil-nome').value.trim();
-      const telefone = document.getElementById('perfil-telefone').value.trim();
-      const metaMensal = parseFloat(document.getElementById('perfil-meta').value) || 0;
+      const nome = document.getElementById("perfil-nome").value.trim();
+      const telefone = document.getElementById("perfil-telefone").value.trim();
+      const meta = parseFloat(document.getElementById("perfil-meta").value) || 0;
+      if (nome.length < 2) throw new Error("Informe o nome (mínimo 2 letras).");
+      if (telefone.length > 20) throw new Error("Telefone muito longo.");
+      if (meta < 0) throw new Error("A meta não pode ser negativa.");
 
-      await updateProfile(user, { displayName: novoNome });
-
-      const novoDocId = gerarDocIdUsuario(novoNome, user.uid);
-      if (novoDocId !== userRef.id) {
-        const snapAtual = await getDoc(userRef);
-        const novaRef = doc(db, 'users', novoDocId);
-        await setDoc(novaRef, {
-          ...snapAtual.data(),
-          displayName: novoNome,
-          telefone,
-          metaMensal,
-          updatedAt: serverTimestamp()
-        });
-        await deleteDoc(userRef);
-        userRef = novaRef;
-        sessionStorage.setItem(`docId_${user.uid}`, novoDocId);
-      } else {
-        await updateDoc(userRef, {
-          displayName: novoNome,
-          telefone,
-          metaMensal,
-          updatedAt: serverTimestamp()
-        });
-      }
-
-      mostrarMensagem('Dados atualizados com sucesso!');
+      await updateProfile(user, { displayName: nome });
+      await updateDoc(ref, { displayName: nome, phoneNumber: telefone, metaMensal: meta, updatedAt: serverTimestamp() });
+      mostrarMensagem("Dados atualizados com sucesso!");
     } catch (err) {
-      mostrarMensagem(`Erro ao atualizar dados: ${err.message}`, 'erro');
+      mostrarMensagem(`Erro ao atualizar dados: ${traduzirErro(err)}`, "erro");
     }
   });
 
-  // 2. Alterar E-mail com link de confirmação do Google/Firebase
-  document.getElementById('form-alterar-email').addEventListener('submit', async (e) => {
+  // 2. Alterar e-mail (link de confirmação enviado ao NOVO e-mail)
+  document.getElementById("form-alterar-email").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
-      const novoEmail = document.getElementById('novo-email').value.trim();
-      const senhaAtual = document.getElementById('senha-confirmar-email').value;
-
-      await reautenticarUsuario(user, senhaAtual);
+      const novoEmail = document.getElementById("novo-email").value.trim();
+      await reautenticar(user, document.getElementById("senha-confirmar-email").value);
       await verifyBeforeUpdateEmail(user, novoEmail);
-      await updateDoc(userRef, { emailPendente: novoEmail });
-
+      await updateDoc(ref, { emailPendente: novoEmail, updatedAt: serverTimestamp() });
       e.target.reset();
-      mostrarMensagem(
-        `Link de confirmação enviado para ${novoEmail}. Acesse seu e-mail e clique no link para concluir.`
-      );
+      mostrarMensagem(`Link de confirmação enviado para ${novoEmail}. Abra o e-mail e clique no link para concluir.`);
     } catch (err) {
-      mostrarMensagem(`Erro ao alterar e-mail: ${err.message}`, 'erro');
+      mostrarMensagem(`Erro ao alterar e-mail: ${traduzirErro(err)}`, "erro");
     }
   });
 
-  // 3. Alterar Senha
-  document.getElementById('form-alterar-senha').addEventListener('submit', async (e) => {
+  // 3. Alterar senha
+  document.getElementById("form-alterar-senha").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const senhaAtual = document.getElementById('senha-atual').value;
-    const novaSenha = document.getElementById('nova-senha').value;
-    const confirmar = document.getElementById('confirmar-nova-senha').value;
-
-    if (novaSenha !== confirmar) {
-      mostrarMensagem('A nova senha e a confirmação não coincidem.', 'erro');
-      return;
+    const nova = document.getElementById("nova-senha").value;
+    if (nova.length < 8) return mostrarMensagem("A nova senha precisa ter no mínimo 8 caracteres.", "erro");
+    if (nova !== document.getElementById("confirmar-nova-senha").value) {
+      return mostrarMensagem("A nova senha e a confirmação não coincidem.", "erro");
     }
-
     try {
-      await reautenticarUsuario(user, senhaAtual);
-      await updatePassword(user, novaSenha);
-
+      await reautenticar(user, document.getElementById("senha-atual").value);
+      await updatePassword(user, nova);
       e.target.reset();
-      mostrarMensagem('Senha alterada com sucesso!');
+      mostrarMensagem("Senha alterada com sucesso!");
     } catch (err) {
-      mostrarMensagem(`Erro ao alterar senha: ${err.message}`, 'erro');
+      mostrarMensagem(`Erro ao alterar senha: ${traduzirErro(err)}`, "erro");
     }
   });
 
-  // 4. Excluir Conta
-  document.getElementById('form-excluir-conta').addEventListener('submit', async (e) => {
+  // 4. Excluir conta
+  document.getElementById("form-excluir-conta").addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!confirm('Tem certeza absoluta? Todos os seus dados serão apagados.')) return;
-
+    if (!confirm("Tem certeza absoluta? Todos os seus dados serão apagados.")) return;
     try {
-      const senhaAtual = document.getElementById('senha-excluir').value;
-      await reautenticarUsuario(user, senhaAtual);
-      await deleteDoc(userRef);
+      await reautenticar(user, document.getElementById("senha-excluir").value);
+      await deleteDoc(ref);
       await deleteUser(user);
-
-      sessionStorage.clear();
-      window.location.href = 'index.html';
+      limparCacheUsuario();
+      window.location.href = "index.html";
     } catch (err) {
-      mostrarMensagem(`Erro ao excluir conta: ${err.message}`, 'erro');
+      mostrarMensagem(`Erro ao excluir conta: ${traduzirErro(err)}`, "erro");
     }
   });
 
-  // Sair
-  document.getElementById('btn-sair')?.addEventListener('click', async () => {
-    sessionStorage.clear();
+  document.getElementById("btn-sair").addEventListener("click", async () => {
+    limparCacheUsuario();
     await signOut(auth);
-    window.location.href = 'index.html';
+    window.location.href = "index.html";
   });
 });

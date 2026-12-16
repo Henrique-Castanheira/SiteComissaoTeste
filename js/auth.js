@@ -6,6 +6,7 @@ import {
 import { doc, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { auth, db } from "./firebase-init.js";
 import { normalizarTelefone, telefoneParaEmail } from "./phone.js";
+import { gerarDocIdUsuario } from "./user-service.js";
 
 /**
  * Traduz e detalha os códigos de erro do Firebase Authentication.
@@ -70,6 +71,15 @@ export async function entrar(telefone, senha) {
     throw new Error("[auth/missing-password] A senha não foi informada.");
   }
 
+  // Quem alterou o e-mail no perfil entra digitando o e-mail novo no campo de telefone.
+  if (telefone.includes("@")) {
+    try {
+      return (await signInWithEmailAndPassword(auth, telefone.trim(), senha)).user;
+    } catch (error) {
+      throw tratarErroAuth(error, "login");
+    }
+  }
+
   const telNormalizado = normalizarTelefone(telefone);
   if (!telNormalizado) {
     throw new Error("[auth/invalid-phone] Telefone inválido. Insira um número válido com DDD (ex: 11999999999).");
@@ -128,10 +138,12 @@ export async function cadastrar(nome, telefone, senha) {
 
   // 4. Salvar os dados do usuário no Firestore (users/{uid})
   try {
-    await setDoc(doc(db, "users", user.uid), {
+    await setDoc(doc(db, "users", gerarDocIdUsuario(nome, user.uid)), {
+      uid: user.uid,
       displayName: nome,
       phoneNumber: telNormalizado,
       email: emailFicticio,
+      metaMensal: 0,
       createdAt: new Date()
     });
   } catch (error) {
