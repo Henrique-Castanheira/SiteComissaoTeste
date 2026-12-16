@@ -3,12 +3,10 @@ rules_version = '2';
 // Regras do Cloud Firestore — Terra Fibra.
 // Publique em: Console do Firebase > Firestore > Regras > Publicar.
 //
-// Modelo: cada usuário só lê/grava o PRÓPRIO documento users/{uid}.
-//  - Cadastro (js/auth.js): cria users/{uid} com displayName, phoneNumber, email, createdAt.
-//  - Último cálculo (js/ultimo-calculo-db.js): atualiza SOMENTE o campo `lastCalculation`.
-//  - Nenhum usuário lê ou altera dados de outro usuário. Exclusão só pelo backend.
-// ATENÇÃO: o painel admin atual (admin.html/admin.js) usa credenciais no front e acessa a
-// coleção inteira sem login no Firebase; ele NÃO funciona com estas regras (de propósito).
+// Modelo: cada usuário só lê/grava o PRÓPRIO documento users/{nome_xxxxxx} (campo uid == conta).
+//  - Cadastro (js/auth.js): cria o documento com uid, displayName, phoneNumber, email, metaMensal, createdAt.
+//  - Perfil (js/perfil.js) e último cálculo (js/ultimo-calculo-db.js): só os campos liberados em `update`.
+//  - Nenhum usuário lê ou altera dados de outro usuário. O dono pode excluir o próprio documento.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -44,25 +42,46 @@ service cloud.firestore {
         && c.calculatedAt == request.time;
     }
 
-    match /users/{uid} {
-      allow read: if dono(uid);
+    // ID do documento legível: "nome-do-usuario_217VTN" (nome sem acentos + 6 primeiros chars do UID).
+    // O vínculo com a conta é o campo `uid` dentro do documento.
+    // Documentos antigos (ID == UID puro, sem campo uid) continuam acessíveis ao dono até migrarem.
+    function donoDoc(docId) {
+      return request.auth != null
+        && (request.auth.uid == docId || resource.data.get('uid', '') == request.auth.uid);
+    }
 
-      allow create: if dono(uid)
-        && request.resource.data.keys().hasOnly(['displayName', 'phoneNumber', 'email', 'createdAt'])
+    match /users/{docId} {
+      allow read: if donoDoc(docId);
+
+      allow create: if request.auth != null
+        && docId.matches('^[a-z0-9-]{1,60}_[A-Za-z0-9]{6}$')
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'phoneNumber', 'email', 'metaMensal',
+                                                 'createdAt', 'updatedAt', 'emailPendente', 'lastCalculation'])
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() >= 2
         && request.resource.data.displayName.size() <= 80
         && request.resource.data.phoneNumber is string
         && request.resource.data.phoneNumber.size() <= 20
         && request.resource.data.email is string
-        && request.resource.data.email.matches('^[0-9]+@phone\\.invalid$');
+        && (!('metaMensal' in request.resource.data) || numeroOk(request.resource.data.metaMensal))
+        && (!('lastCalculation' in request.resource.data) || request.resource.data.lastCalculation is map);
 
-      // Só o campo lastCalculation pode mudar; nome, telefone e demais campos ficam intocados.
-      allow update: if dono(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastCalculation'])
-        && calculoValido(request.resource.data.lastCalculation);
+      // Dono altera apenas campos permitidos; uid, email e createdAt ficam intocados.
+      allow update: if donoDoc(docId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['lastCalculation', 'displayName', 'phoneNumber', 'metaMensal', 'emailPendente', 'updatedAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 80
+        && request.resource.data.phoneNumber is string
+        && request.resource.data.phoneNumber.size() <= 20
+        && (!('metaMensal' in request.resource.data) || numeroOk(request.resource.data.metaMensal))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastCalculation'])
+            || calculoValido(request.resource.data.lastCalculation));
 
-      allow delete: if false;
+      allow delete: if donoDoc(docId);
     }
 
     match /{document=**} {

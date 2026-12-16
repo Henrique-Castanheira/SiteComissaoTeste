@@ -1,80 +1,97 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
   <title>Meu Perfil - Terra Fibra</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { visibility: hidden; display: flex; flex-direction: column; align-items: center; padding: 24px 16px; box-sizing: border-box; }
+    body.autenticado { visibility: visible; }
+    .container-perfil { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 20px; }
+    .container-perfil .card { max-width: none; width: 100%; margin: 0; box-sizing: border-box; }
+    .container-perfil h2 { margin-top: 0; }
+    .container-perfil label { display: block; margin: 12px 0 4px; font-weight: 600; }
+    .container-perfil input { width: 100%; box-sizing: border-box; }
+    .container-perfil .btn, .btn-link { margin-top: 14px; }
+    .btn-link { display: block; text-align: center; text-decoration: none; }
+    .card-perigo { border-color: var(--cor-erro, #b91c1c); }
+    .btn-perigo { background: var(--cor-erro, #b91c1c); border-color: var(--cor-erro, #b91c1c); color: #fff; }
+    .nota { font-size: 0.85rem; color: var(--cor-texto-suave); margin: 6px 0 0; }
+  </style>
 </head>
 <body>
-  <header class="topbar">
-    <img src="img/logo.png" alt="Terra Fibra" class="logo" />
-    <nav>
-      <a href="home.html">Calculadora</a>
-      <button type="button" id="btn-sair">Sair</button>
-    </nav>
-  </header>
-
-  <main class="container">
-    <h1>Configurações da Conta</h1>
-    <div id="alerta-perfil" class="alerta" hidden></div>
+  <div class="container-perfil">
+    <section class="card">
+      <h1 style="margin-top:0;">Meu Perfil</h1>
+      <div id="alerta-perfil" class="alerta" role="alert" aria-live="polite" hidden></div>
+      <p class="nota" id="id-documento"></p>
+      <a href="home.html" class="btn btn-link">← Voltar ao simulador</a>
+    </section>
 
     <section class="card">
-      <h2>Dados do Vendedor</h2>
+      <h2>Dados do vendedor</h2>
       <form id="form-dados-pessoais">
         <label for="perfil-nome">Nome completo</label>
-        <input type="text" id="perfil-nome" required />
+        <input type="text" id="perfil-nome" maxlength="80" required>
 
-        <label for="perfil-telefone">WhatsApp / Telefone</label>
-        <input type="tel" id="perfil-telefone" placeholder="(19) 99999-9999" />
+        <label for="perfil-telefone">Telefone / WhatsApp de contato</label>
+        <input type="tel" id="perfil-telefone" placeholder="(19) 99999-9999">
+        <p class="nota">Este telefone é só de contato. Para entrar no site continue usando o telefone do cadastro (ou o novo e-mail, se você o alterar).</p>
 
         <label for="perfil-meta">Meta mensal de comissão (R$)</label>
-        <input type="number" id="perfil-meta" step="0.01" min="0" placeholder="0,00" />
+        <input type="number" id="perfil-meta" step="0.01" min="0" placeholder="0,00">
 
-        <button type="submit" class="btn-primary">Salvar alterações</button>
+        <button type="submit" class="btn">Salvar alterações</button>
       </form>
     </section>
 
-    <section class="card" id="secao-email">
-      <h2>Alterar E-mail de Acesso</h2>
-      <p id="email-atual-texto"></p>
+    <section class="card">
+      <h2>Alterar e-mail de acesso</h2>
+      <p class="nota" id="email-atual-texto"></p>
       <form id="form-alterar-email">
         <label for="novo-email">Novo e-mail</label>
-        <input type="email" id="novo-email" required />
+        <input type="email" id="novo-email" autocomplete="email" required>
 
-        <label for="senha-confirmar-email">Senha atual (se usar senha)</label>
-        <input type="password" id="senha-confirmar-email" />
+        <label for="senha-confirmar-email">Senha atual</label>
+        <input type="password" id="senha-confirmar-email" autocomplete="current-password" required>
+        <p class="nota">Enviaremos um link de confirmação ao novo e-mail. Depois de confirmar, você entra digitando esse e-mail no campo de telefone da tela de login.</p>
 
-        <button type="submit" class="btn-secondary">Enviar link de confirmação</button>
+        <button type="submit" class="btn">Enviar link de confirmação</button>
       </form>
     </section>
 
-    <section class="card" id="secao-senha">
-      <h2>Alterar Senha</h2>
+    <section class="card">
+      <h2>Alterar senha</h2>
       <form id="form-alterar-senha">
         <label for="senha-atual">Senha atual</label>
-        <input type="password" id="senha-atual" required />
+        <input type="password" id="senha-atual" autocomplete="current-password" required>
 
-        <label for="nova-senha">Nova senha (mínimo 6 caracteres)</label>
-        <input type="password" id="nova-senha" minlength="6" required />
+        <label for="nova-senha">Nova senha (mínimo 8 caracteres)</label>
+        <input type="password" id="nova-senha" minlength="8" autocomplete="new-password" required>
 
         <label for="confirmar-nova-senha">Confirmar nova senha</label>
-        <input type="password" id="confirmar-nova-senha" minlength="6" required />
+        <input type="password" id="confirmar-nova-senha" minlength="8" autocomplete="new-password" required>
 
-        <button type="submit" class="btn-secondary">Atualizar senha</button>
+        <button type="submit" class="btn">Atualizar senha</button>
       </form>
     </section>
 
-    <section class="card card-danger">
-      <h2>Encerrar Conta</h2>
+    <section class="card card-perigo">
+      <h2>Encerrar conta</h2>
       <p>Esta ação remove seu acesso e apaga seus dados salvos permanentemente.</p>
       <form id="form-excluir-conta">
-        <label for="senha-excluir">Senha atual (se usar senha)</label>
-        <input type="password" id="senha-excluir" />
-        <button type="submit" class="btn-danger">Excluir minha conta</button>
+        <label for="senha-excluir">Senha atual</label>
+        <input type="password" id="senha-excluir" autocomplete="current-password" required>
+        <button type="submit" class="btn btn-perigo">Excluir minha conta</button>
       </form>
     </section>
-  </main>
+
+    <section class="card">
+      <button type="button" id="btn-sair" class="btn">Sair da conta</button>
+    </section>
+  </div>
 
   <script type="module" src="js/perfil.js"></script>
 </body>

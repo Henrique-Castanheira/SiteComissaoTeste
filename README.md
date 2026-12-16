@@ -76,3 +76,9 @@ Outros arquivos: `tests/comissoes.test.mjs` (testes automatizados), `docs/REGRAS
 - Último cálculo salvo em `users/{uid}.lastCalculation`; regras em `firestore.rules` (publicar no console).
   As regras NÃO foram testadas em emulador (bloqueado neste ambiente): teste no "Playground de regras".
 - Testes: `node --test` (53 testes do motor e dos textos).
+
+## Alterações de dezembro/2026
+- Documentos em `users` agora têm ID legível (`nome-do-usuario_217VTN`); o vínculo com a conta é o campo `uid`. Documentos antigos (ID = UID) migram sozinhos no primeiro acesso (`js/user-service.js`).
+- Página de Perfil (`perfil.html` + `js/perfil.js`): nome (`updateProfile`), telefone de contato e meta mensal no Firestore, e-mail via `verifyBeforeUpdateEmail`, senha via `updatePassword`, reautenticação obrigatória (`EmailAuthProvider.credential` + `reauthenticateWithCredential`) e exclusão de conta (`deleteUser`).
+- Login aceita e-mail no campo de telefone (para quem alterou o e-mail).
+- Republique `firestore.rules` no console.

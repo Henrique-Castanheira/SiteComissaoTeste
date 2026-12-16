@@ -79,7 +79,8 @@
     import { normalizarTelefone, telefoneParaEmail } from "./js/phone.js";
     import { entrar, cadastrar } from "./js/auth.js";
     import { signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { obterRefUsuario } from "./js/user-service.js";
 
     function set(id, cls, msg, pre) {
       document.getElementById("s" + id).className = "step " + cls;
@@ -163,7 +164,7 @@
       try {
         const usuario = await entrar(tel, senha);
         try {
-          const snap = await getDoc(doc(db, "users", usuario.uid));
+          const snap = await getDoc(await obterRefUsuario(usuario));
           if (!snap.exists()) {
             set(4, "aguard", "⚠️ Login OK, mas não existe documento users/" + usuario.uid + " (conta criada sem perfil?).", { uid: usuario.uid });
           } else {
@@ -210,7 +211,7 @@
 
         const usuario = await cadastrar("Teste Diagnóstico", tel, senha);
         uid = usuario.uid;
-        const snap = await getDoc(doc(db, "users", uid));
+        const snap = await getDoc(await obterRefUsuario(usuario));
         if (!snap.exists()) throw new Error("Conta criada, mas o documento users/" + uid + " não foi encontrado.");
         const d = snap.data();
         if (d.createdAt && d.createdAt.toDate) d.createdAt = d.createdAt.toDate().toISOString();
