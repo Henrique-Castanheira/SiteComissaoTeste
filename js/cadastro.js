@@ -1,60 +1,33 @@
-import { auth, db } from './firebase-init.js';
-import {
-  createUserWithEmailAndPassword,
-  updateProfile
-} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { gerarDocIdUsuario } from './user-service.js';
+import { cadastrar } from "./auth.js";
+import { mostrarMensagem, limparMensagem, erroDeCampo, limparErrosDeCampo, definirCarregando } from "./ui.js";
 
-const form = document.querySelector('form');
+const form = document.getElementById("form-cadastro");
+const btn = document.getElementById("btn-cadastrar");
+const CAMPOS = ["nome", "telefone", "senha", "confirmacao"];
 
-if (form) {
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  limparMensagem();
+  limparErrosDeCampo(CAMPOS);
 
-    // Captura os inputs independentemente do ID exato no HTML
-    const inputs = form.querySelectorAll('input');
-    const nome = (document.getElementById('nome') || document.getElementById('name') || inputs[0])?.value.trim();
-    const telefoneRaw = (document.getElementById('telefone') || document.getElementById('phone') || inputs[1])?.value.trim();
-    const senha = (document.getElementById('senha') || document.getElementById('password') || inputs[2])?.value;
-    const confirmarSenha = (document.getElementById('confirmar-senha') || document.getElementById('confirmPassword') || inputs[3])?.value;
+  const nome = document.getElementById("nome").value.trim();
+  const telefone = document.getElementById("telefone").value;
+  const senha = document.getElementById("senha").value;
+  const confirmacao = document.getElementById("confirmacao").value;
 
-    if (!nome || !telefoneRaw || !senha) {
-      alert('Preencha todos os campos obrigatórios.');
-      return;
-    }
+  let invalido = false;
+  if (nome.length < 2) { erroDeCampo("nome", "Informe seu nome (mínimo 2 letras)."); invalido = true; }
+  if (!telefone.trim()) { erroDeCampo("telefone", "Informe o telefone."); invalido = true; }
+  if (senha.length < 8) { erroDeCampo("senha", "A senha precisa ter no mínimo 8 caracteres."); invalido = true; }
+  if (senha !== confirmacao) { erroDeCampo("confirmacao", "As senhas não coincidem."); invalido = true; }
+  if (invalido) return;
 
-    if (confirmarSenha !== undefined && senha !== confirmarSenha) {
-      alert('As senhas não coincidem.');
-      return;
-    }
-
-    // Normaliza telefone e gera e-mail de autenticação se não for um e-mail real
-    const apenasDigitos = telefoneRaw.replace(/\D/g, '');
-    const emailAuth = telefoneRaw.includes('@')
-      ? telefoneRaw
-      : `${apenasDigitos}@terrafibra.local`;
-
-    try {
-      const cred = await createUserWithEmailAndPassword(auth, emailAuth, senha);
-      await updateProfile(cred.user, { displayName: nome });
-
-      const docId = gerarDocIdUsuario(nome, cred.user.uid);
-      await setDoc(doc(db, 'users', docId), {
-        uid: cred.user.uid,
-        displayName: nome,
-        telefone: apenasDigitos,
-        email: emailAuth,
-        metaMensal: 0,
-        role: 'vendedor',
-        createdAt: serverTimestamp()
-      });
-
-      sessionStorage.setItem(`docId_${cred.user.uid}`, docId);
-      window.location.href = 'home.html';
-    } catch (err) {
-      console.error('Erro no cadastro:', err);
-      alert(`Não foi possível criar a conta: ${err.message}`);
-    }
-  });
-}
+  definirCarregando(btn, true);
+  try {
+    await cadastrar(nome, telefone, senha);
+    window.location.href = "home.html";
+  } catch (err) {
+    mostrarMensagem("erro", err.message);
+    definirCarregando(btn, false);
+  }
+});

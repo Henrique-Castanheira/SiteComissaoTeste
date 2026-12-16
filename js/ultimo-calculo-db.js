@@ -1,27 +1,21 @@
-import { auth } from './firebase-init.js';
-import { getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { obterOuMigrarUsuarioRef } from './user-service.js';
+/**
+ * Leitura/gravação do último cálculo em users/{uid}.lastCalculation.
+ * Usa SEMPRE o documento users/{uid} (é o que as regras do Firestore permitem).
+ */
+import { doc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { db } from "./firebase-init.js";
 
-export async function salvarUltimoCalculoDB(dadosCalculo) {
-  const user = auth.currentUser;
-  if (!user) return;
-
-  const userRef = await obterOuMigrarUsuarioRef(user);
-  await updateDoc(userRef, {
-    lastCalculation: {
-      ...dadosCalculo,
-      calculatedAt: serverTimestamp()
-    }
+/** Salva o cálculo (substitui o anterior). Devolve a data local aproximada da gravação. */
+export async function salvarUltimoCalculo(uid, calculo) {
+  if (!uid) throw new Error("Usuário não autenticado.");
+  await updateDoc(doc(db, "users", uid), {
+    lastCalculation: { ...calculo, calculatedAt: serverTimestamp() }
   });
+  return new Date();
 }
 
-export async function carregarUltimoCalculoDB() {
-  const user = auth.currentUser;
-  if (!user) return null;
-
-  const userRef = await obterOuMigrarUsuarioRef(user);
-  const snap = await getDoc(userRef);
-  if (!snap.exists()) return null;
-
-  return snap.data().lastCalculation || null;
+export async function carregarUltimoCalculo(uid) {
+  if (!uid) return null;
+  const snap = await getDoc(doc(db, "users", uid));
+  return snap.exists() ? snap.data().lastCalculation || null : null;
 }

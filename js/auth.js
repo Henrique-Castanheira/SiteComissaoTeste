@@ -21,7 +21,7 @@ function tratarErroAuth(error, contexto = "autenticação") {
       mensagemAcao = "A senha não foi fornecida. Certifique-se de preencher o campo de senha.";
       break;
     case "auth/weak-password":
-      mensagemAcao = "A senha é muito fraca. Escolha uma senha com pelo menos 6 caracteres.";
+      mensagemAcao = "A senha é muito fraca. Escolha uma senha com pelo menos 8 caracteres.";
       break;
     case "auth/email-already-in-use":
       mensagemAcao = "Este número de telefone já está cadastrado em outra conta. Faça login ou use outro número.";
