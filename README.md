@@ -46,7 +46,7 @@ Aplicação web desenvolvida para autenticação de consultores e simulação/c�
 ├── home.html            # Painel do usuário & Simulador de Comissões
 ├── admin.html           # Painel de Administração de Usuários
 ├── css/
-│   └── style.css        # Estilos globais e paleta de cores
+│   └── style.css
 └── js/
     ├── firebase-config.js # Configuração do projeto Firebase (oculta)
     ├── firebase-init.js   # Inicialização dos serviços Firebase Auth e Firestore
